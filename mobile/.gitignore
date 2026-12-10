@@ -5,5 +5,5 @@ android/.gradle/
 android/app/build/
 android/app/src/main/assets/public/
 android/local.properties
-dist/
+/dist
 .DS_Store
