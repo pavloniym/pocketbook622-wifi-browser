@@ -1,0 +1,9 @@
+node_modules/
+.nuxt/
+.output/
+android/.gradle/
+android/app/build/
+android/app/src/main/assets/public/
+android/local.properties
+dist/
+.DS_Store

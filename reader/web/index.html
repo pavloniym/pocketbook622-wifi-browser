@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9e9ff">
+  <title>PocketBook · Файлы</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/library.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><i></i></span>
+        <div><strong>PocketBook</strong><small>Touch 622</small></div>
+      </div>
+      <nav aria-label="Накопители">
+        <h2>Накопители</h2>
+        <div id="volumes" class="volumes"></div>
+      </nav>
+      <p class="connection"><i aria-hidden="true"></i><span id="connection">Подключение…</span></p>
+    </aside>
+    <main>
+      <header class="hero">
+        <div class="hero-copy">
+          <h1>Файлы на ридере</h1>
+          <p>Открывайте папки и загружайте книги по Wi‑Fi.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orbit"></div><div class="orbit inner"></div>
+          <div class="reader"><div class="reader-screen"><div class="open-book"><i></i><i></i></div></div><i class="reader-button"></i></div>
+          <span class="spark">✦</span><span class="spark second">✦</span>
+        </div>
+      </header>
+      <section class="library" aria-labelledby="folder-title" id="drop-zone">
+        <div class="library-head">
+          <nav id="breadcrumbs" class="breadcrumbs" aria-label="Путь к папке"></nav>
+          <div class="toolbar">
+            <div class="folder-title"><h2 id="folder-title">Файлы</h2><span id="count"></span></div>
+            <div class="controls">
+              <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="Поиск в папке" aria-label="Поиск в папке" disabled></label>
+              <button type="button" class="primary" id="upload" disabled><span aria-hidden="true">↑</span> Загрузить</button>
+              <input type="file" id="file-picker" multiple hidden>
+            </div>
+          </div>
+        </div>
+        <div id="transfers" class="transfers" hidden>
+          <div><span id="transfer-status" role="status"></span> <b id="percent"></b></div>
+          <progress id="progress" max="100" value="0" aria-label="Ход загрузки"></progress>
+        </div>
+        <div id="notice" class="notice" role="status" hidden></div>
+        <div id="listing" aria-live="polite"></div>
+        <div class="drop-overlay" aria-hidden="true"><span>↑</span> Перетащите файлы сюда</div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PocketBook Wi-Fi</string>
+    <string name="title_activity_main">PocketBook Wi-Fi</string>
+    <string name="package_name">ru.pocket622.wifi</string>
+    <string name="custom_url_scheme">ru.pocket622.wifi</string>
+</resources>
