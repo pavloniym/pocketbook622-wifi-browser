@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Capacitor } from '@capacitor/core'
 import {
-  catalogDefaults, catalogEndpoints, errorCode, errorMessage, fileName, formats, network, readerData, readerOrigin,
+  catalogDefaults, catalogEndpoints, errorCode, errorMessage, fileName, formats, readerData, readerOrigin,
   safeName, searchCatalog,
 } from '~/lib/pocket'
 import type { Book, Format, ReaderEntry, Volume } from '~/lib/pocket'
 
-import { loadAuthor, loadBookDetails, loadSeries, searchAuthors, searchHtml } from '~/lib/flibusta'
+import { loadAuthor, loadBookDetails, loadSeries, matchesTitle, searchAuthors, searchHtml, transferBook } from '~/lib/flibusta'
 import type { CatalogAuthor, CatalogSeries } from '~/lib/flibusta'
 import type { Favorite } from '~/composables/useFavorites'
 
@@ -307,7 +307,7 @@ async function loadDetails(detail: Detail) {
     for (const address of addresses) {
       try {
         const details = await loadBookDetails({ ...book, catalog: address })
-        if (address !== book.catalog && details.title !== book.title) continue
+        if (address !== book.catalog && !matchesTitle(book.title, details.title)) continue
         if (!detail.details) detail.details = details
         else if (details.comments.length) {
           detail.details = { ...details, description: details.description || detail.details.description }
@@ -434,44 +434,12 @@ async function send() {
   transferError.value = false
   transferMessage.value = 'Ищем файл и отправляем его на PocketBook…'
   try {
-    const sendFile = (url: string) => network.transfer({
-      url, reader: reader.value, volume: destinationVolume.value, path, name, format: format.value,
+    await transferBook(book, catalogEndpoints(catalogs.value), {
+      reader: reader.value, volume: destinationVolume.value, path, name, format: format.value,
     })
-    let lastFailure: unknown
-    const original = book.sources[format.value]
-    const candidates = original ? [original] : []
-    const endpoints = [...new Set([book.catalog, ...catalogEndpoints(catalogs.value)])]
-      .filter(endpoint => (!original || endpoint !== book.catalog) && new URL(endpoint).hostname !== 'flisland.net')
-    for (let index = 0; index < candidates.length + endpoints.length; index++) {
-      let source: string | undefined
-      if (index < candidates.length) source = candidates[index]
-      else {
-        const endpoint = endpoints[index - candidates.length]!
-        try {
-          const detail = await loadBookDetails({ ...book, catalog: endpoint }, 6500).catch(() => undefined)
-          if (detail?.title === book.title) source = detail.sources[format.value]
-          if (!source) {
-            const { books } = await searchCatalog(endpoint, book.title, 0)
-            source = books.find(item => item.id === book.id && item.title === book.title)?.sources[format.value]
-          }
-        } catch (error) {
-          lastFailure = error
-          continue
-        }
-      }
-      if (!source || (index >= candidates.length && candidates.includes(source))) continue
-      try {
-        await sendFile(source)
-        preferredVolume.value = destinationVolume.value
-        try { localStorage.setItem('lastBookVolume', preferredVolume.value) } catch { /* The file is already saved. */ }
-        transferMessage.value = `Сохранено · ${[path, name].filter(Boolean).join(' / ')}`
-        return
-      } catch (error) {
-        if (errorCode(error) === 'UPLOAD_FAILED') throw error
-        lastFailure = error
-      }
-    }
-    throw lastFailure || new Error('Книга в этом формате не найдена на доступных зеркалах.')
+    preferredVolume.value = destinationVolume.value
+    try { localStorage.setItem('lastBookVolume', preferredVolume.value) } catch { /* The file is already saved. */ }
+    transferMessage.value = `Сохранено · ${[path, name].filter(Boolean).join(' / ')}`
   } catch (error) {
     transferError.value = true
     transferMessage.value = errorCode(error) === 'UPLOAD_FAILED'

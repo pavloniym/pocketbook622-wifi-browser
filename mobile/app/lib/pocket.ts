@@ -16,6 +16,7 @@ export type Format = keyof typeof formats
 export type Volume = { id: string, label: string }
 export type ReaderEntry = { name: string, directory: boolean, size?: number, modified?: string }
 type ReaderTarget = { reader: string, volume: string, path: string }
+export type BookTarget = ReaderTarget & { name: string, format: Format }
 type ReaderMutation = ReaderTarget & (
   { operation: 'rename', name: string } |
   { operation: 'move', toVolume: string, toPath: string } |
@@ -62,9 +63,7 @@ export function catalogHttpError(status: number) {
 
 export const network = registerPlugin<{
   get(options: { url: string, maxBytes?: number, timeoutMs?: number }): Promise<{ status: number, data: string, url: string }>
-  transfer(options: {
-    url: string, reader: string, volume: string, path: string, name: string, format: Format,
-  }): Promise<void>
+  transfer(options: BookTarget & { url: string }): Promise<void>
   mutate(options: ReaderMutation): Promise<void>
   uploadLocal(options: ReaderTarget): Promise<void>
   downloadLocal(options: ReaderTarget & { name: string }): Promise<void>

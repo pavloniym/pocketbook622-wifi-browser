@@ -24,8 +24,8 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { catalogHttpError, network, parseCatalogBooks } from './pocket'
-import type { Book } from './pocket'
+import { catalogHttpError, errorCode, errorMessage, network, parseCatalogBooks, searchCatalog } from './pocket'
+import type { Book, BookTarget } from './pocket'
 
 export interface CatalogAuthor {
   id: string
@@ -284,4 +284,56 @@ export async function loadBookDetails(book: Book, timeoutMs?: number) {
   const series = seriesId && seriesName ? { id: seriesId, name: seriesName, catalog: book.catalog } : undefined
 
   return { description: paragraphs.filter(Boolean).join('\n') || undefined, comments, webpage, title, sources, cover, genres, series }
+}
+
+// OPDS titles can include an original title or edition in brackets that the HTML heading omits.
+function searchTitle(title: string) {
+  return title.replace(/(?:\s*\[[^\[\]]*\])+$/, '').trim() || title
+}
+
+export function matchesTitle(title: string, candidate: string) {
+  return title === candidate || searchTitle(title) === candidate || title === searchTitle(candidate)
+}
+
+function metadataOnly(url: string) {
+  return /^(?:www\.)?flisland\.net$/.test(new URL(url).hostname)
+}
+
+export async function transferBook(book: Book, catalogs: string[], target: BookTarget) {
+  const tried = new Set<string>()
+  const failures = new Map<string, string>()
+  const { format } = target
+
+  async function send(url?: string) {
+    if (!url || metadataOnly(url) || tried.has(url)) return false
+    tried.add(url)
+    try {
+      await network.transfer({ ...target, url })
+      return true
+    } catch (error) {
+      if (errorCode(error) === 'UPLOAD_FAILED') throw error
+      failures.set(new URL(url).hostname, errorMessage(error))
+      return false
+    }
+  }
+
+  if (await send(book.sources[format])) return
+  const mirrors = [...new Set([book.catalog, ...catalogs])].filter(address => !metadataOnly(address))
+  if (!mirrors.length) throw new Error('Flisland предоставляет только каталог. Добавь зеркало для скачивания в настройках.')
+
+  for (const address of mirrors) {
+    const host = new URL(address).hostname
+    const details = await loadBookDetails({ ...book, catalog: address }, 6500).catch(() => undefined)
+    if (details && matchesTitle(book.title, details.title) && await send(details.sources[format])) return
+
+    // A mirror can have separate HTML and OPDS download links. Try both before moving on.
+    const result = await searchCatalog(address, searchTitle(book.title), 0).catch((error) => {
+      if (!failures.has(host)) failures.set(host, errorMessage(error))
+    })
+    const match = result?.books.find(item => item.id === book.id && matchesTitle(book.title, item.title))
+    if (await send(match?.sources[format])) return
+  }
+
+  if (failures.size) throw new Error([...failures].map(([host, message]) => `${host} · ${message}`).join('\n'))
+  throw new Error('Книга в этом формате не найдена на доступных зеркалах.')
 }
