@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.os.SystemClock;
+import android.util.Xml;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -17,6 +18,7 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -32,11 +34,20 @@ import java.net.URI;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.util.Enumeration;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.CRC32;
+import java.util.zip.CheckedInputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 import javax.net.ssl.SSLException;
 import org.json.JSONObject;
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserException;
 
 @CapacitorPlugin(name = "PocketNetwork")
 public class PocketNetworkPlugin extends Plugin {
@@ -95,21 +106,29 @@ public class PocketNetworkPlugin extends Plugin {
             if (!format.equals("fb2") && !format.equals("epub") && !format.equals("mobi")) {
                 throw new IllegalArgumentException("Неизвестный формат книги.");
             }
-            URL destination = uploadTarget(call, required(call, "name"), true);
+            String name = required(call, "name");
+            if (format.equals("fb2")) name = name.replaceFirst("(?i)\\.fb2\\.zip$", ".fb2");
+            URL destination = uploadTarget(call, name, true);
 
             File temporary = File.createTempFile("pocketbook-", ".book", getContext().getCacheDir());
+            File book = temporary;
             try {
                 download(source, temporary);
-                verifyFormat(temporary, format);
+                if (format.equals("fb2") && isZip(temporary)) {
+                    book = File.createTempFile("pocketbook-", ".fb2", getContext().getCacheDir());
+                    extractFb2(temporary, book);
+                }
+                verifyFormat(book, format);
                 try {
-                    upload(destination, temporary);
+                    upload(destination, book);
                 } catch (IOException error) {
                     throw new UploadException(error);
                 }
                 JSObject result = new JSObject();
-                result.put("bytes", temporary.length());
+                result.put("bytes", book.length());
                 return result;
             } finally {
+                if (book != temporary) book.delete();
                 temporary.delete();
             }
         });
@@ -511,8 +530,7 @@ public class PocketNetworkPlugin extends Plugin {
         }
     }
 
-    private static void verifyFormat(File file, String format) throws IOException {
-        byte[] header = new byte[68];
+    private static int readHeader(File file, byte[] header) throws IOException {
         int total = 0;
         try (InputStream input = new FileInputStream(file)) {
             while (total < header.length) {
@@ -521,10 +539,66 @@ public class PocketNetworkPlugin extends Plugin {
                 total += count;
             }
         }
+        return total;
+    }
 
+    private static boolean isZip(File file) throws IOException {
+        byte[] header = new byte[4];
+        return readHeader(file, header) == 4
+            && header[0] == 'P' && header[1] == 'K' && header[2] == 3 && header[3] == 4;
+    }
+
+    private static void extractFb2(File archive, File target) throws IOException {
+        // Only the ASCII extension matters. Older ZIPs may have non-UTF-8 filenames.
+        try (ZipFile zip = new ZipFile(archive, StandardCharsets.ISO_8859_1)) {
+            ZipEntry book = null;
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (entry.isDirectory() || !entry.getName().toLowerCase(Locale.ROOT).endsWith(".fb2")) continue;
+                if (book != null) throw new IOException("В архиве несколько книг FB2.");
+                book = entry;
+            }
+            if (book == null) throw new IOException("В архиве нет книги FB2.");
+            if (book.getSize() > BOOK_LIMIT) throw new IOException("Размер книги превышает допустимый лимит.");
+
+            CRC32 crc = new CRC32();
+            try (
+                InputStream input = new CheckedInputStream(zip.getInputStream(book), crc);
+                OutputStream output = new BufferedOutputStream(new FileOutputStream(target))
+            ) {
+                long bytes = copy(input, output, BOOK_LIMIT, 150000);
+                if (bytes != book.getSize() || crc.getValue() != book.getCrc()) {
+                    throw new IOException("Книга в архиве повреждена.");
+                }
+            }
+        } catch (ZipException error) {
+            throw new IOException("Не удалось распаковать архив с книгой.", error);
+        }
+    }
+
+    private static boolean isFb2(File file) throws IOException {
+        byte[] header = new byte[BUFFER_SIZE];
+        int length = readHeader(file, header);
+        try {
+            XmlPullParser parser = Xml.newPullParser();
+            parser.setInput(new ByteArrayInputStream(header, 0, length), null);
+            return parser.nextTag() == XmlPullParser.START_TAG && "FictionBook".equals(parser.getName());
+        } catch (XmlPullParserException | IOException error) {
+            return false;
+        }
+    }
+
+    private static void verifyFormat(File file, String format) throws IOException {
+        if (format.equals("fb2")) {
+            if (!isFb2(file)) throw new IOException("Источник не вернул книгу в формате FB2.");
+            return;
+        }
+
+        byte[] header = new byte[68];
         boolean valid = format.equals("mobi")
-            ? total >= 68 && new String(header, 60, 8, StandardCharsets.US_ASCII).equals("BOOKMOBI")
-            : total >= 4 && header[0] == 'P' && header[1] == 'K' && header[2] == 3 && header[3] == 4;
+            ? readHeader(file, header) == 68 && new String(header, 60, 8, StandardCharsets.US_ASCII).equals("BOOKMOBI")
+            : isZip(file);
         if (!valid) throw new IOException("Источник вернул файл в другом формате.");
     }
 

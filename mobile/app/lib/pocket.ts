@@ -7,7 +7,7 @@ export const catalogDefaults = [
 ]
 
 export const formats = {
-  fb2: { label: 'FB2 · ZIP', extension: 'fb2.zip' },
+  fb2: { label: 'FB2', extension: 'fb2' },
   epub: { label: 'EPUB', extension: 'epub' },
   mobi: { label: 'MOBI', extension: 'mobi' },
 }
@@ -240,12 +240,12 @@ export async function searchCatalog(address: string, query: string, page: number
   throw failure
 }
 
-export function safeName(value: string, fallback = '') {
+export function safeName(value: string, fallback = '', maxLength = 60) {
   return [...value.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').trim().replace(/^\.+|[. ]+$/g, '').trim()]
-    .slice(0, 60).join('') || fallback
+    .slice(0, maxLength).join('') || fallback
 }
 
-export function fileName(value: string, format: Format) {
-  const stem = safeName(value.replace(/\.(fb2\.zip|epub|mobi)$/i, ''), 'Книга')
+export function fileName(value: string, format: Format, maxLength = 160) {
+  const stem = safeName(value.trim().replace(/\.(fb2(?:\.zip)?|epub|mobi|zip)$/i, ''), 'Книга', maxLength)
   return `${stem}.${formats[format].extension}`
 }

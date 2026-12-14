@@ -38,11 +38,14 @@ watch(() => props.book.cover, () => { coverUnavailable.value = false })
         {{ book.series }}<template v-if="book.seriesNumber"> · № {{ book.seriesNumber }}</template>
       </p>
     </div>
-    <button
-      type="button"
-      class="secondary catalog-book-save"
-      :aria-label="`Сохранить «${book.title}»`"
-      @click="emit('save')"
-    >Сохранить</button>
+    <div class="catalog-book-actions">
+      <FavoriteButton :entry="{ kind: 'book', item: book }" />
+      <button type="button" class="secondary catalog-book-save" :aria-label="`Сохранить «${book.title}» на PocketBook`" @click="emit('save')">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+        </svg>
+      </button>
+    </div>
   </article>
 </template>

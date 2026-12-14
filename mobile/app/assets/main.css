@@ -13,8 +13,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .connection { padding: 8px 11px; color: #5b5573; background: #fff; border: 1px solid #e6e0f0; border-radius: 99px; font-size: .75rem; }
 .connection i { width: 7px; height: 7px; background: #9489b0; border-radius: 50%; }
 .connection.online i { background: #15855f; }
-.tabs { display: flex; gap: 6px; margin: 20px 0 14px; }
-.tabs button { border: 0; border-radius: 9px; background: transparent; padding: 9px 13px; font-weight: 650; color: #635d7b; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 20px 0 14px; }
+.tabs button { min-height: 44px; border: 0; border-radius: 9px; background: transparent; padding: 9px 13px; font-weight: 650; color: #635d7b; }
 .tabs button[aria-current] { color: #4a2eaf; background: #e9e1fd; }
 .hero { position: relative; overflow: hidden; min-height: 137px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 20px; border-radius: 18px; background: linear-gradient(120deg, #eae2ff, #dbd3fa); }
 h1, h2, p { margin: 0; }
@@ -54,3 +54,9 @@ input, textarea, select { background: white; color: inherit; min-width: 0; paddi
 .folder-picker { background: #f6f2fd; border-radius: 9px; padding: 10px; display: grid; gap: 5px; max-height: 175px; overflow: auto; }
 .folder-picker button { text-align: left; overflow-wrap: anywhere; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (max-width: 500px) {
+  .tabs { gap: 2px; justify-content: space-between; }
+  .tabs button { padding-inline: 5px; font-size: clamp(.75rem, 3.7vw, .92rem); }
+  .tabs button span { display: none; }
+}

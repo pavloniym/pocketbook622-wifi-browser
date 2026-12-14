@@ -12,16 +12,18 @@ const initials = computed(() => props.author.name.trim().split(/\s+/).slice(0, 2
 </script>
 
 <template>
-  <button type="button" class="catalog-author-card" :aria-label="`Открыть автора ${author.name}`" @click="emit('open')">
-    <span class="catalog-author-avatar" aria-hidden="true">
-      <img v-if="author.portrait && !portraitUnavailable" :src="author.portrait" alt="" loading="lazy"
-        referrerpolicy="no-referrer" @error="portraitUnavailable = true">
-      <template v-else>{{ initials }}</template>
-    </span>
-    <span class="catalog-author-copy">
-      <strong>{{ author.name }}</strong>
-      <small v-if="author.details">{{ author.details }}</small>
-    </span>
-    <span class="catalog-author-arrow" aria-hidden="true">›</span>
-  </button>
+  <article class="catalog-author-card">
+    <button type="button" class="catalog-author-open" :aria-label="`Открыть автора ${author.name}`" @click="emit('open')">
+      <span class="catalog-author-avatar" aria-hidden="true">
+        <img v-if="author.portrait && !portraitUnavailable" :src="author.portrait" alt="" loading="lazy"
+          referrerpolicy="no-referrer" @error="portraitUnavailable = true">
+        <template v-else>{{ initials }}</template>
+      </span>
+      <span class="catalog-author-copy">
+        <strong>{{ author.name }}</strong>
+        <small v-if="author.details">{{ author.details }}</small>
+      </span>
+    </button>
+    <FavoriteButton :entry="{ kind: 'author', item: author }" />
+  </article>
 </template>

@@ -8,8 +8,10 @@ import type { Book, Format, ReaderEntry, Volume } from '~/lib/pocket'
 
 import { loadAuthor, loadBookDetails, loadSeries, searchAuthors, searchHtml } from '~/lib/flibusta'
 import type { CatalogAuthor, CatalogSeries } from '~/lib/flibusta'
+import type { Favorite } from '~/composables/useFavorites'
 
-const tabs = ['search', 'files', 'settings'] as const
+const { favoriteError } = useFavorites()
+const tabs = ['search', 'favorites', 'files', 'settings'] as const
 const tab = ref<typeof tabs[number]>('search')
 const native = ref(false)
 const address = ref('')
@@ -51,12 +53,19 @@ type Profile = {
 type BookDetails = Awaited<ReturnType<typeof loadBookDetails>>
 type Detail = { kind: 'book', book: Book, details?: BookDetails, loading: boolean, error: string }
 const screens = ref<Array<Profile | Detail>>([])
+const fromFavorites = ref(false)
 const activeScreen = computed(() => screens.value.at(-1))
 const activeProfile = computed(() => {
   const screen = activeScreen.value
   return screen && screen.kind !== 'book' ? screen : undefined
 })
 const activeBook = computed(() => activeScreen.value?.kind === 'book' ? activeScreen.value : undefined)
+const profileFavorite = computed<Favorite | undefined>(() => {
+  const profile = activeProfile.value
+  if (!profile) return
+  if (profile.kind === 'author') return { kind: 'author', item: profile.item }
+  return { kind: 'series', item: profile.item, authors: profile.books[0]?.authors.join(', ') }
+})
 const profileSeries = computed(() => {
   const values = activeProfile.value?.books || []
   return [...new Map(values.flatMap(book => book.seriesRef ? [[book.seriesRef.id, book.seriesRef] as const] : [])).values()]
@@ -331,8 +340,28 @@ function showBook(book: Book) {
   void loadDetails(detail)
 }
 
+function showSearch() {
+  if (tab.value === 'search' || (tab.value === 'favorites' && fromFavorites.value)) {
+    screens.value = []
+    fromFavorites.value = false
+  }
+  tab.value = 'search'
+}
+
+function openFavorite(entry: Favorite) {
+  screens.value = []
+  fromFavorites.value = true
+  tab.value = 'search'
+  if (entry.kind === 'book') showBook(entry.item)
+  else showProfile(entry.kind, entry.item)
+}
+
 function back() {
   screens.value.pop()
+  if (!screens.value.length && fromFavorites.value) {
+    tab.value = 'favorites'
+    fromFavorites.value = false
+  }
   window.scrollTo(0, 0)
 }
 
@@ -348,7 +377,7 @@ function choose(book: Book) {
     : volumes.value[0]?.id || ''
   const author = safeName(book.authors[0] || '')
   destinationPath.value = author ? [author, safeName(book.series)].filter(Boolean).join('/') : ''
-  destinationName.value = fileName(book.title, format.value)
+  destinationName.value = fileName(book.title, format.value, 60)
   transferMessage.value = ''
   transferError.value = false
   choosingFolder.value = false
@@ -387,6 +416,11 @@ async function send() {
   const book = selected.value
   if (!book || sending.value || !reader.value) return
   const name = fileName(destinationName.value, format.value)
+  if (new TextEncoder().encode(name).length > 255) {
+    transferError.value = true
+    transferMessage.value = 'Сократи имя файла. Вместе с расширением оно должно занимать не больше 255 байт.'
+    return
+  }
   const path = destinationPath.value.trim().replace(/^\/+|\/+$/g, '')
   if (path && path.split('/').some(part => !part || part.startsWith('.') || /[\\:*?"<>|\x00-\x1f]|[. ]$/.test(part)
     || new TextEncoder().encode(part).length > 255)) {
@@ -394,6 +428,7 @@ async function send() {
     transferMessage.value = 'Проверь путь. Используй допустимые имена папок, разделённые косой чертой.'
     return
   }
+  destinationName.value = name
   sending.value = true
   choosingFolder.value = false
   transferError.value = false
@@ -458,14 +493,20 @@ async function send() {
     </header>
 
     <nav class="tabs" aria-label="Разделы">
-      <button type="button" :aria-current="tab === 'search' ? 'page' : undefined" @click="tab = 'search'">Поиск книг</button>
+      <button type="button" :aria-current="tab === 'search' ? 'page' : undefined" @click="showSearch">Поиск<span> книг</span></button>
+      <button type="button" :aria-current="tab === 'favorites' ? 'page' : undefined" @click="tab = 'favorites'">Избранное</button>
       <button type="button" :aria-current="tab === 'files' ? 'page' : undefined" @click="tab = 'files'">Файлы</button>
       <button type="button" :aria-current="tab === 'settings' ? 'page' : undefined" @click="tab = 'settings'">Настройки</button>
     </nav>
 
     <main>
+      <p v-if="favoriteError" class="notice error" role="alert">{{ favoriteError }}</p>
+      <div v-if="tab === 'search' && activeScreen" class="catalog-toolbar">
+        <button type="button" class="catalog-back" @click="back">← {{ fromFavorites && screens.length === 1 ? 'Избранное' : 'Назад' }}</button>
+        <FavoriteButton v-if="activeBook" :entry="{ kind: 'book', item: activeBook.book }" label />
+        <FavoriteButton v-else-if="profileFavorite" :entry="profileFavorite" label />
+      </div>
       <section v-if="tab === 'search' && activeBook" class="catalog-detail">
-        <button type="button" class="catalog-back" @click="back">← Назад</button>
         <header class="catalog-profile">
           <img v-if="activeBook.book.cover" class="detail-cover" :src="activeBook.book.cover" alt="" referrerpolicy="no-referrer" @error="($event.target as HTMLImageElement).hidden = true">
           <div>
@@ -506,7 +547,6 @@ async function send() {
       </section>
 
       <section v-else-if="tab === 'search' && activeProfile">
-        <button type="button" class="catalog-back" @click="back">← Назад</button>
         <header class="catalog-profile">
           <img v-if="activeProfile.portrait" class="detail-cover" :src="activeProfile.portrait" alt="" referrerpolicy="no-referrer" @error="($event.target as HTMLImageElement).hidden = true">
           <div>
@@ -575,6 +615,7 @@ async function send() {
         </template>
       </section>
 
+      <CatalogFavorites v-else-if="tab === 'favorites'" @open="openFavorite" />
       <ReaderFiles v-else-if="tab === 'files'" :reader="reader" :volumes="volumes" @connect="tab = 'settings'" />
 
       <section v-else>

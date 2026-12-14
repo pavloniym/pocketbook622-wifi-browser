@@ -107,9 +107,38 @@
 .catalog-book-title:hover { color: var(--catalog-accent); text-decoration: underline; }
 .catalog-book-authors, .catalog-book-series { font-size: .76rem; margin-top: 4px; color: var(--catalog-muted); overflow-wrap: anywhere; line-height: 1.35; }
 .catalog-book-series { color: #76541e; }
-.catalog-book-save { min-height: 44px; padding: 6px 9px; white-space: nowrap; }
+.catalog-book-actions, .catalog-toolbar { display: flex; align-items: center; gap: 4px; }
+.catalog-toolbar { justify-content: space-between; }
+.catalog-book-save { display: grid; place-items: center; min-height: 44px; min-width: 44px; padding: 0; }
+.favorite-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--catalog-accent);
+  font-size: .86rem;
+  font-weight: 700;
+}
+.favorite-button[aria-pressed="true"] { background: #fff3d8; color: #885413; }
+.favorite-tabs { flex-wrap: wrap; }
+.favorite-tabs button { flex: auto; padding-inline: clamp(5px, 2vw, 14px); }
 
-.catalog-author-card { min-height: 70px; }
+.catalog-author-card { grid-template-columns: minmax(0, 1fr) auto; min-height: 70px; }
+.catalog-author-open, button.catalog-author-copy {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  min-height: 44px;
+  color: inherit;
+}
+.catalog-author-open { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .catalog-author-card:hover { border-color: #cfbdeb; }
 .catalog-author-avatar {
   width: 42px;
@@ -124,7 +153,6 @@
 }
 .catalog-author-copy strong, .catalog-author-copy small { display: block; overflow-wrap: anywhere; }
 .catalog-author-copy small { margin-top: 3px; color: var(--catalog-muted); font-size: .78rem; }
-.catalog-author-arrow { color: var(--catalog-accent); font-size: 1.5rem; }
 
 .catalog-back {
   display: inline-flex;
@@ -182,7 +210,7 @@
 @media (max-width: 370px) {
   .catalog-book-card { gap: 8px; padding: 10px; }
   .catalog-book-cover { width: 42px; height: 61px; }
-  .catalog-book-save { padding-inline: 5px; font-size: .74rem; }
+  .favorite-tabs button { font-size: .78rem; }
 }
 
 
